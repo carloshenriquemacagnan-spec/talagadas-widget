@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TALAGADAS — Live Counter</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:transparent;color:#fff;font:600 18px Arial,sans-serif}
+body.control{background:#11131a;min-height:100vh;display:grid;place-items:center;padding:20px}
+.panel{width:min(440px,100%);background:#1c1e28;border:1px solid #343746;border-radius:18px;padding:26px;text-align:center;box-shadow:0 12px 40px #0007}
+.count{font-size:32px;font-weight:800;letter-spacing:.5px;margin:6px 0 22px}
+.buttons{display:flex;gap:12px}.buttons button{flex:1;border:0;border-radius:12px;padding:17px;font-size:28px;font-weight:800;color:white;background:#343746;cursor:pointer}.buttons button:last-child{background:#7746b8}.buttons button:active{transform:scale(.98)}
+.small{color:#aeb2c2;font-size:13px;font-weight:400;line-height:1.5;margin-top:18px}.status{margin-top:12px;font-size:12px;color:#bca1e7}
+#overlay{font:800 34px Arial,sans-serif;color:#fff;text-shadow:0 2px 5px #000,0 0 3px #000;white-space:nowrap;padding:5px}
+.hidden{display:none!important}input{width:100%;margin-top:8px;padding:10px;border-radius:8px;border:1px solid #444;background:#111;color:white}
+a{color:#c6a4ff}
+</style>
+</head>
+<body>
+<div id="control" class="panel hidden">
+  <div class="count" id="controlCount">TALAGADAS: 0</div>
+  <div class="buttons"><button id="minus" aria-label="Diminuir">−</button><button id="plus" aria-label="Aumentar">+</button></div>
+  <div class="small">Deixe esta página aberta no Chrome para controlar o contador.<br>Copie o endereço do overlay e adicione como fonte de navegador no TikTok LIVE Studio.</div>
+  <div class="status" id="status">Conectando...</div>
+  <input id="overlayUrl" readonly aria-label="URL do overlay">
+  <button id="copy" style="margin-top:9px;width:100%;padding:11px;border:0;border-radius:9px;background:#4b3768;color:#fff;font-weight:700;cursor:pointer">COPIAR URL DO OVERLAY</button>
+</div>
+<div id="overlay" class="hidden">TALAGADAS: 0</div>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+(function(){
+ const params=new URLSearchParams(location.search), isOverlay=params.get('overlay')==='1', room=params.get('room');
+ const control=document.getElementById('control'), overlay=document.getElementById('overlay');
+ let count=0, peer=null, conn=null;
+ function show(){document.getElementById('controlCount').textContent='TALAGADAS: '+count;overlay.textContent='TALAGADAS: '+count}
+ function send(){if(conn&&conn.open)conn.send({count})}
+ if(isOverlay){
+   document.body.style.background='transparent';overlay.classList.remove('hidden');
+   if(!room){overlay.textContent='TALAGADAS: 0';return}
+   if(window.Peer){peer=new Peer();peer.on('open',()=>{conn=peer.connect(room,{reliable:true});conn.on('data',d=>{if(d&&Number.isFinite(d.count)){count=Math.max(0,d.count);show()}});conn.on('open',()=>conn.send({ready:true}));conn.on('close',()=>{overlay.textContent='TALAGADAS: '+count})});}
+ }else{
+   document.body.classList.add('control');control.classList.remove('hidden');
+   show();
+   if(window.Peer){
+     peer=new Peer();
+     peer.on('open',id=>{
+       const url=location.origin+location.pathname+'?overlay=1&room='+encodeURIComponent(id);
+       document.getElementById('overlayUrl').value=url;
+       document.getElementById('status').textContent='Painel conectado. Overlay pronto.';
+     });
+     peer.on('connection',c=>{conn=c;conn.on('open',()=>send());});
+     peer.on('error',e=>document.getElementById('status').textContent='Conexão: '+e.type+'. Atualize a página se necessário.');
+   }else document.getElementById('status').textContent='Não foi possível carregar a conexão. Verifique a internet.';
+   document.getElementById('plus').onclick=()=>{count++;show();send()};
+   document.getElementById('minus').onclick=()=>{count=Math.max(0,count-1);show();send()};
+   document.getElementById('copy').onclick=async()=>{const el=document.getElementById('overlayUrl');try{await navigator.clipboard.writeText(el.value);document.getElementById('copy').textContent='URL COPIADA!'}catch(e){el.select();document.execCommand('copy');document.getElementById('copy').textContent='URL COPIADA!'}};
+ }
+})();
+</script>
+</body></html>
